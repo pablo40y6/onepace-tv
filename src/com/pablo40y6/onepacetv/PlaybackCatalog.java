@@ -74,6 +74,11 @@ final class PlaybackCatalog {
         return episode.position > 0 ? ordered.get(episode.position - 1) : null;
     }
 
+    List<Episode> before(Episode episode, boolean onlyArc) {
+        List<Episode> episodes = onlyArc ? episode.arc.episodes : ordered;
+        return Collections.unmodifiableList(episodes.subList(0, onlyArc ? episode.item : episode.position));
+    }
+
     static final class Arc {
         final String list;
         final String title;

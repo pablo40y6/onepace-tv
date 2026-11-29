@@ -1,5 +1,6 @@
 package com.pablo40y6.onepacetv;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -15,6 +16,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -37,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 final class CatalogScreen extends LinearLayout {
     interface OnPlay { void open(Episode episode); }
@@ -49,6 +52,7 @@ final class CatalogScreen extends LinearLayout {
     private static final int TEXT = 0xfff8ebd2;
     private static final int MUTED = 0xffd0c8bd;
     private static final int HOME_ARC_LIMIT = 3;
+    private static final String PROGRESS_HINT = "→  Opciones de progreso";
     private static final String POSITION_PREFIX = "position:";
     private static final String SPANISH_PREFERENCE = "spanish-subtitles";
     private static final String LAST_VIEWED = "last-viewed-at";
@@ -129,7 +133,7 @@ final class CatalogScreen extends LinearLayout {
         }
     }
 
-    private String positionKey(Episode episode, boolean spanish) {
+    private static String positionKey(Episode episode, boolean spanish) {
         return POSITION_PREFIX + (spanish ? "es-419:" : "") + episode.id;
     }
 
@@ -426,6 +430,7 @@ final class CatalogScreen extends LinearLayout {
         showingArcs = true;
         prepareList();
         addWithTopMargin(this, text("Arcos", 34, TEXT, true), 6);
+        addWithTopMargin(this, text(PROGRESS_HINT, 16, MUTED, false), 4);
         List<Arc> arcs = catalog.arcs();
         List<String> labels = new ArrayList<>();
         for (Arc arc : arcs) labels.add(arc.title);
@@ -445,9 +450,14 @@ final class CatalogScreen extends LinearLayout {
             }
         }, Math.max(0, arcs.indexOf(selected)));
         list.setOnItemClickListener((parent, row, position, id) -> showChapters(arcs.get(position), true));
+        bindProgressOptions(list, position -> showArcProgressOptions(arcs.get(position)));
     }
 
     private void showChapters(Arc arc, boolean fromArcs) {
+        showChapters(arc, fromArcs, current.arc == arc ? current.item : 0);
+    }
+
+    private void showChapters(Arc arc, boolean fromArcs, int selected) {
         browsing = arc;
         showingArcs = false;
         returnToArcs = fromArcs;
@@ -457,7 +467,7 @@ final class CatalogScreen extends LinearLayout {
         header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout labels = column();
         labels.addView(text(arc.title, 32, TEXT, true));
-        addWithTopMargin(labels, text("Capítulos", 18, MUTED, false), 4);
+        addWithTopMargin(labels, text("Capítulos    ·    " + PROGRESS_HINT, 16, MUTED, false), 4);
         header.addView(labels, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         Drawable cover = illustration(arc, true);
         if (cover != null) header.addView(image(cover), new LayoutParams(dp(165), dp(83)));
@@ -469,8 +479,114 @@ final class CatalogScreen extends LinearLayout {
                 row.bind(arc.episodes.get(position));
                 return row;
             }
-        }, current.arc == arc ? current.item : 0);
+        }, selected);
         list.setOnItemClickListener((parent, row, position, id) -> play(arc.episodes.get(position)));
+        bindProgressOptions(list, position -> showChapterProgressOptions(arc.episodes.get(position), fromArcs));
+    }
+
+    private void bindProgressOptions(ListView list, IntConsumer open) {
+        list.setOnKeyListener((view, code, event) -> {
+            int selected = list.getSelectedItemPosition();
+            if ((code != KeyEvent.KEYCODE_DPAD_RIGHT && code != KeyEvent.KEYCODE_MENU) || selected < 0) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) open.accept(selected);
+            return true;
+        });
+        list.setOnItemLongClickListener((parent, row, position, id) -> {
+            open.accept(position);
+            return true;
+        });
+    }
+
+    private void showChapterProgressOptions(Episode episode, boolean fromArcs) {
+        String label = chapterLabel(episode);
+        Runnable refresh = () -> showChapters(episode.arc, fromArcs, episode.item);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        List<Episode> chapter = Collections.singletonList(episode);
+        boolean inProgress = position(episode, false) != null || position(episode, true) != null;
+        boolean seen = watched.contains(episode.id);
+        if (!seen) {
+            labels.add("Marcar como visto");
+            actions.add(() -> {
+                Runnable mark = () -> {
+                    updateWatched(chapter, true, null);
+                    refresh.run();
+                };
+                if (inProgress) confirmProgressChange("Marcar como visto", "Se borrará la posición guardada de "
+                        + label.toLowerCase(Locale.ROOT) + ".", mark);
+                else mark.run();
+            });
+        }
+        if (seen || inProgress) {
+            labels.add("Marcar como no visto");
+            actions.add(() -> confirmProgressChange("Marcar como no visto", "Se reiniciará el progreso de "
+                    + label.toLowerCase(Locale.ROOT) + " en los dos idiomas.", () -> {
+                updateWatched(chapter, false, null);
+                refresh.run();
+            }));
+        }
+        List<Episode> inArc = catalog.before(episode, true);
+        List<Episode> inSeries = catalog.before(episode, false);
+        if (!inArc.isEmpty()) {
+            labels.add("Marcar anteriores de este arco como vistos");
+            actions.add(() -> markPrevious(episode, inArc, "de este arco", refresh));
+        }
+        if (inSeries.size() > inArc.size()) {
+            labels.add("Marcar todos los anteriores como vistos");
+            actions.add(() -> markPrevious(episode, inSeries, "de la serie", refresh));
+        }
+        new AlertDialog.Builder(getContext())
+                .setTitle(episode.arc.title + " · " + label)
+                .setItems(labels.toArray(new String[0]), (dialog, index) -> actions.get(index).run())
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void markPrevious(Episode episode, List<Episode> previous, String scope, Runnable refresh) {
+        confirmProgressChange("Marcar anteriores como vistos",
+                "Se marcarán como vistos los capítulos anteriores " + scope + " y se borrarán sus posiciones guardadas. "
+                        + "Podrás continuar en " + episode.arc.title + " · " + chapterLabel(episode) + ".", () -> {
+                    updateWatched(previous, true, episode);
+                    refresh.run();
+                });
+    }
+
+    private void showArcProgressOptions(Arc arc) {
+        if (arc.episodes.isEmpty()) return;
+        Episode resumeHere = current.arc == arc ? arc.episodes.get(0) : null;
+        String message = "Se borrarán las marcas de visto y las posiciones guardadas de " + arc.title + ".";
+        if (resumeHere != null) message += " Al continuar, empezarás por el primer capítulo de este arco.";
+        confirmProgressChange("Marcar arco como no visto", message, () -> {
+            updateWatched(arc.episodes, false, resumeHere);
+            showArcs(arc);
+        });
+    }
+
+    private void confirmProgressChange(String title, String message, Runnable action) {
+        AlertDialog dialog = new AlertDialog.Builder(getContext())
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Confirmar", (window, button) -> action.run())
+                .show();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+    }
+
+    private void updateWatched(List<Episode> episodes, boolean seen, Episode resumeHere) {
+        recordWatchedChanges(preferences.edit(), watched, episodes, seen, resumeHere);
+        if (resumeHere != null) current = resumeHere;
+    }
+
+    static void recordWatchedChanges(SharedPreferences.Editor editor, Set<String> watched, List<Episode> episodes,
+                                     boolean seen, Episode resumeHere) {
+        editor.remove(LAST_RECAP_OFFER);
+        for (Episode episode : episodes) {
+            if (seen) watched.add(episode.id);
+            else watched.remove(episode.id);
+            editor.remove(positionKey(episode, false)).remove(positionKey(episode, true));
+        }
+        if (resumeHere != null) editor.putString("current", resumeHere.id);
+        editor.putStringSet("watched", new HashSet<>(watched)).apply();
     }
 
     private void prepareList() {

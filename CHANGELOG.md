@@ -1,5 +1,11 @@
 # Historial de One Pace TV
 
+## 1.1.3 · Gestión del progreso
+
+- En la lista de capítulos, pulsa **Derecha** sobre el capítulo por el que vas para marcar los anteriores como vistos, en ese arco o en toda la serie. **Continuar** queda en el capítulo seleccionado y conserva su posición.
+- El mismo menú permite marcar un capítulo como visto o como no visto. En **Todos los arcos**, pulsa **Derecha** sobre un arco para reiniciar su progreso.
+- Al cambiar la marca de un capítulo, se borran sus posiciones guardadas en ambos idiomas. Los resúmenes de Skypiea usan el historial actualizado.
+
 ## 1.1.2 · Anteriormente en One Piece (prueba en Skypiea)
 
 - En Skypiea, el botón **Anteriormente…** abre un resumen opcional de hasta cinco capítulos vistos inmediatamente antes del que vas a reproducir.
