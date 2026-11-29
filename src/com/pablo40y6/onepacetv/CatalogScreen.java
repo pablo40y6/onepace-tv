@@ -51,24 +51,29 @@ final class CatalogScreen extends LinearLayout {
     private static final int HOME_ARC_LIMIT = 3;
     private static final String POSITION_PREFIX = "position:";
     private static final String SPANISH_PREFERENCE = "spanish-subtitles";
+    private static final String LAST_VIEWED = "last-viewed-at";
+    private static final String LAST_RECAP_OFFER = "last-recap-offer";
 
     private PlaybackCatalog catalog;
     private final OnPlay onPlay;
     private final Runnable changeLanguage;
     private final SharedPreferences preferences;
     private final SubtitleSources subtitles;
+    private final Recaps recaps;
     private final Set<String> watched;
     private Episode current;
     private Arc browsing;
     private boolean showingArcs;
     private boolean returnToArcs;
+    private boolean recapOpen;
     private int homeFocus;
 
-    CatalogScreen(Context context, PlaybackCatalog catalog, SubtitleSources subtitles, OnPlay onPlay,
+    CatalogScreen(Context context, PlaybackCatalog catalog, SubtitleSources subtitles, Recaps recaps, OnPlay onPlay,
                   Runnable changeLanguage) {
         super(context);
         this.catalog = catalog;
         this.subtitles = subtitles;
+        this.recaps = recaps;
         this.onPlay = onPlay;
         this.changeLanguage = changeLanguage;
         preferences = context.getSharedPreferences("one-pace-tv-progress", Context.MODE_PRIVATE);
@@ -84,7 +89,11 @@ final class CatalogScreen extends LinearLayout {
     }
 
     boolean isHome() {
-        return browsing == null && !showingArcs;
+        return !recapOpen && browsing == null && !showingArcs;
+    }
+
+    boolean isRecapOpen() {
+        return recapOpen;
     }
 
     void updateCatalog(PlaybackCatalog replacement) {
@@ -98,7 +107,7 @@ final class CatalogScreen extends LinearLayout {
         Episode next = catalog.next(episode);
         current = next == null ? episode : next;
         preferences.edit().putString("current", current.id).putStringSet("watched", new HashSet<>(watched))
-                .remove(positionKey(episode, spanish)).apply();
+                .putLong(LAST_VIEWED, System.currentTimeMillis()).remove(positionKey(episode, spanish)).apply();
     }
 
     EpisodeProgress position(Episode episode) {
@@ -109,10 +118,15 @@ final class CatalogScreen extends LinearLayout {
         return EpisodeProgress.fromStorage(preferences.getString(positionKey(episode, spanish), null));
     }
 
-    void savePosition(Episode episode, EpisodeProgress progress, boolean spanish) {
+    void savePosition(Episode episode, EpisodeProgress progress, boolean spanish, long viewedAt) {
         String key = positionKey(episode, spanish);
         if (progress.positionMs == 0) preferences.edit().remove(key).apply();
-        else preferences.edit().putString(key, progress.storedValue()).apply();
+        else {
+            SharedPreferences.Editor editor = preferences.edit().putString(key, progress.storedValue());
+            long lastViewed = preferences.getLong(LAST_VIEWED, 0);
+            if (viewedAt > lastViewed) editor.putLong(LAST_VIEWED, viewedAt);
+            editor.apply();
+        }
     }
 
     private String positionKey(Episode episode, boolean spanish) {
@@ -141,6 +155,7 @@ final class CatalogScreen extends LinearLayout {
     }
 
     private void showHome(int rememberedFocus) {
+        recapOpen = false;
         browsing = null;
         showingArcs = false;
         removeAllViews();
@@ -176,7 +191,7 @@ final class CatalogScreen extends LinearLayout {
         addWithTopMargin(story, actions, 17);
         String action = position != null ? "Continuar" : watched.contains(current.id) ? "Volver a ver"
                 : preferences.contains("current") ? "Continuar" : "Ver capítulo";
-        Button play = button("\u25b6  " + action, true, () -> play(current));
+        Button play = button("\u25b6  " + action, true, this::playFromHome);
         play.setContentDescription(action);
         Button chapters = button("Capítulos", false, () -> showChapters(current.arc, false));
         actions.addView(play, new LayoutParams(dp(174), dp(46)));
@@ -188,6 +203,23 @@ final class CatalogScreen extends LinearLayout {
         LayoutParams subtitleParams = new LayoutParams(dp(186), dp(46));
         subtitleParams.leftMargin = dp(12);
         actions.addView(subtitlesButton, subtitleParams);
+
+        List<Recaps.Entry> availableRecap = recaps.before(current, watched, Recaps.MAX_CHAPTERS);
+        Button recap = null;
+        if (!availableRecap.isEmpty()) {
+            recap = button("Anteriormente…", false, () -> showRecap(current, availableRecap, 0));
+            recap.setContentDescription("Anteriormente en One Piece");
+            LayoutParams recapParams = new LayoutParams(0, dp(46), 1);
+            recapParams.leftMargin = dp(12);
+            actions.addView(recap, recapParams);
+            for (int i = 0; i < actions.getChildCount(); i++) {
+                Button control = (Button) actions.getChildAt(i);
+                LayoutParams params = (LayoutParams) control.getLayoutParams();
+                params.width = 0;
+                params.weight = 1;
+                control.setTextSize(16);
+            }
+        }
 
         LinearLayout covers = column();
         content.addView(covers, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 44));
@@ -204,21 +236,107 @@ final class CatalogScreen extends LinearLayout {
         cards.setWeightSum(HOME_ARC_LIMIT);
         covers.addView(cards, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         List<Arc> homeArcs = recentArcs(catalog.arcs(), current.arc);
-        View[] focus = new View[homeArcs.size() + 4];
+        int topControls = recap == null ? 4 : 5;
+        View[] focus = new View[homeArcs.size() + topControls];
         focus[0] = play;
         focus[1] = chapters;
         focus[2] = subtitlesButton;
-        focus[3] = all;
+        if (recap != null) focus[3] = recap;
+        focus[topControls - 1] = all;
         for (int i = 0; i < homeArcs.size(); i++) {
             Arc arc = homeArcs.get(i);
             View card = arcCard(arc);
             LayoutParams params = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
             if (i > 0) params.leftMargin = dp(12);
             cards.addView(card, params);
-            focus[i + 4] = card;
+            focus[i + topControls] = card;
         }
-        wireHomeFocus(focus);
+        wireHomeFocus(focus, topControls);
         focus[Math.min(rememberedFocus, focus.length - 1)].requestFocus();
+    }
+
+    private void playFromHome() {
+        long lastViewed = preferences.getLong(LAST_VIEWED, 0);
+        long now = System.currentTimeMillis();
+        String offer = current.id + "@" + lastViewed;
+        if (!watched.contains(current.id) && !offer.equals(preferences.getString(LAST_RECAP_OFFER, null))) {
+            List<Recaps.Entry> entries = recaps.before(current, watched, Recaps.automaticLimit(now, lastViewed));
+            if (!entries.isEmpty()) {
+                preferences.edit().putString(LAST_RECAP_OFFER, offer).apply();
+                showRecap(current, entries, -1);
+                return;
+            }
+        }
+        play(current);
+    }
+
+    private void showRecap(Episode target, List<Recaps.Entry> entries, int page) {
+        recapOpen = true;
+        removeAllViews();
+        FrameLayout screen = new FrameLayout(getContext());
+        addView(screen, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addBackdrop(screen, target.arc);
+        overlay(screen, GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xf20b1525, 0xee0b1525, 0x860b1525});
+
+        boolean compact = getResources().getConfiguration().screenHeightDp < 420;
+        int verticalPadding = dp(compact ? 16 : 24);
+        LinearLayout content = column();
+        content.setPadding(dp(32), verticalPadding, dp(32), verticalPadding);
+        screen.addView(content, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        content.addView(text("Anteriormente en One Piece", compact ? 29 : 34, TEXT, true));
+        addWithTopMargin(content, text(target.arc.title + " · " + chapterLabel(target), 18, FOCUSED, false), 7);
+
+        LinearLayout story = column();
+        story.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(story, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        int pages = Math.min(entries.size(), 3);
+        if (page < 0) {
+            long days = Recaps.daysSinceViewing(System.currentTimeMillis(), preferences.getLong(LAST_VIEWED, 0));
+            String title = days >= 30 ? "Hace al menos un mes que dejaste la serie." : "¿Quieres recordar qué pasó?";
+            story.addView(text(title, 27, TEXT, true));
+            String detail = entries.size() == 1 ? "Resumen del último capítulo visto"
+                    : "Resumen de los últimos " + entries.size() + " capítulos vistos";
+            addWithTopMargin(story, text(detail, 20, MUTED, false), 10);
+        } else {
+            int first = (page * entries.size() + pages - 1) / pages;
+            int end = ((page + 1) * entries.size() + pages - 1) / pages;
+            String scope = end - first == 1 ? "Capítulo " + entries.get(first).chapter
+                    : "Capítulos " + entries.get(first).chapter + "–" + entries.get(end - 1).chapter;
+            story.addView(text(scope, 17, FOCUSED, true));
+            for (Recaps.Entry entry : entries.subList(first, end)) {
+                TextView paragraph = text(entry.text, compact ? 19 : 23, TEXT, false);
+                paragraph.setMaxWidth(dp(690));
+                paragraph.setLineSpacing(dp(4), 1f);
+                LayoutParams entryParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                entryParams.topMargin = dp(13);
+                story.addView(paragraph, entryParams);
+            }
+        }
+
+        LinearLayout actions = new LinearLayout(getContext());
+        content.addView(actions);
+        String startLabel = (position(target) == null ? "Empezar capítulo " : "Continuar capítulo ") + target.number;
+        Button start = button(startLabel, page < 0 || page + 1 == pages, () -> {
+            showHome(0);
+            play(target);
+        });
+        if (page + 1 < pages) {
+            Button next = button(page < 0 ? "Ver resumen" : "Siguiente", page >= 0,
+                    () -> showRecap(target, entries, page + 1));
+            actions.addView(next, new LayoutParams(dp(166), dp(48)));
+            LayoutParams startParams = new LayoutParams(dp(215), dp(48));
+            startParams.leftMargin = dp(12);
+            actions.addView(start, startParams);
+            next.setId(View.generateViewId());
+            start.setId(View.generateViewId());
+            next.setNextFocusRightId(start.getId());
+            start.setNextFocusLeftId(next.getId());
+            if (page >= 0) next.requestFocus();
+            else start.requestFocus();
+        } else {
+            actions.addView(start, new LayoutParams(dp(215), dp(48)));
+            start.requestFocus();
+        }
     }
 
     private static List<Arc> recentArcs(List<Arc> arcs, Arc currentArc) {
@@ -274,7 +392,7 @@ final class CatalogScreen extends LinearLayout {
         return card;
     }
 
-    private void wireHomeFocus(View[] controls) {
+    private void wireHomeFocus(View[] controls, int topControls) {
         for (int i = 0; i < controls.length; i++) {
             final int position = i;
             controls[i].setId(View.generateViewId());
@@ -282,23 +400,23 @@ final class CatalogScreen extends LinearLayout {
                 if (focused) homeFocus = position;
             });
         }
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i + 1 < topControls; i++) {
             controls[i].setNextFocusRightId(controls[i + 1].getId());
             controls[i + 1].setNextFocusLeftId(controls[i].getId());
         }
-        for (int i = 0; i < 4; i++) {
-            controls[i].setNextFocusDownId(controls[Math.min(i + 4, controls.length - 1)].getId());
+        for (int i = 0; i < topControls; i++) {
+            controls[i].setNextFocusDownId(controls[Math.min(i + topControls, controls.length - 1)].getId());
         }
-        for (int i = 4; i < controls.length; i++) {
-            controls[i].setNextFocusUpId(controls[i - 4].getId());
-            if (i > 4) controls[i].setNextFocusLeftId(controls[i - 1].getId());
+        for (int i = topControls; i < controls.length; i++) {
+            controls[i].setNextFocusUpId(controls[i - topControls].getId());
+            if (i > topControls) controls[i].setNextFocusLeftId(controls[i - 1].getId());
             if (i + 1 < controls.length) controls[i].setNextFocusRightId(controls[i + 1].getId());
         }
     }
 
     boolean back() {
         if (browsing != null && returnToArcs) showArcs(browsing);
-        else if (browsing != null || showingArcs) showHome(homeFocus);
+        else if (recapOpen || browsing != null || showingArcs) showHome(homeFocus);
         else return false;
         return true;
     }

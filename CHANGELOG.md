@@ -1,5 +1,11 @@
 # Historial de One Pace TV
 
+## 1.1.2 · Anteriormente en One Piece (prueba en Skypiea)
+
+- En Skypiea, el botón **Anteriormente…** abre un resumen opcional de hasta cinco capítulos vistos inmediatamente antes del que vas a reproducir.
+- **Continuar** ofrece un resumen tras una pausa de al menos una semana. Si el progreso viene de una versión anterior y aún no tiene fecha, la primera oferta usa un aviso genérico.
+- Los resúmenes usan la portada del arco y hasta tres pantallas de texto. Puedes entrar al capítulo desde cualquiera. [Episodios de One Pace](https://onepace.net/en/releases)
+
 ## 1.1.1 · Reanudación de capítulos con subtítulos añadidos
 
 - **Continuar** espera a que el reproductor de Android arranque y hace un solo salto a la posición guardada. La búsqueda tiene su propio plazo de espera.

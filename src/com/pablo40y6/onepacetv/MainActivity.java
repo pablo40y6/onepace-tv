@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     private Episode cancelledNext;
     private Episode positionEpisode;
     private EpisodeProgress latestPosition;
+    private long latestPositionAt;
     private EpisodeProgress resumePosition;
     private IntroTimings.Window activeIntro;
     private long pendingUntil;
@@ -89,11 +90,18 @@ public final class MainActivity extends Activity {
         }
 
         root = new FrameLayout(this);
-        launcher = new CatalogScreen(this, catalog, subtitles, episode ->
+        Recaps recaps;
+        try {
+            recaps = new Recaps(new JSONObject(assetText(Recaps.FILE)));
+        } catch (IOException | JSONException error) {
+            recaps = new Recaps(new JSONObject());
+        }
+        launcher = new CatalogScreen(this, catalog, subtitles, recaps, episode ->
                 confirmLanguage(episode, () -> openPlayer(episode)), this::showLanguageScreen);
         root.addView(launcher, matchParent());
         setContentView(root);
-        updater = new AppUpdater(this, () -> foreground && !playerOpen && languageScreen == null && resumeFailure == null);
+        updater = new AppUpdater(this, () -> foreground && !playerOpen && languageScreen == null
+                && resumeFailure == null && !launcher.isRecapOpen());
         if (launcher.hasLanguagePreference()) launcher.showHome();
         else showLanguageScreen();
         immersive();
@@ -445,6 +453,8 @@ public final class MainActivity extends Activity {
         EpisodeProgress position = EpisodeProgress.fromMedia(state.optString("file"),
                 state.optDouble("time"), state.optDouble("duration"));
         if (position == null) return false;
+        if (latestPosition == null || positionEpisode != episode || position.positionMs != latestPosition.positionMs
+                || !position.file.equals(latestPosition.file)) latestPositionAt = System.currentTimeMillis();
         latestPosition = position;
         positionEpisode = episode;
         return true;
@@ -452,7 +462,7 @@ public final class MainActivity extends Activity {
 
     private void saveLastPosition() {
         if (latestPosition == null || positionEpisode == null) return;
-        launcher.savePosition(positionEpisode, latestPosition, source.spanish());
+        launcher.savePosition(positionEpisode, latestPosition, source.spanish(), latestPositionAt);
         lastSavedAt = SystemClock.uptimeMillis();
     }
 
@@ -726,7 +736,10 @@ public final class MainActivity extends Activity {
         else if (fullscreen != null) hideFullscreen();
         else if (playerOpen) closePlayer();
         else if (launcher == null || !launcher.back()) super.onBackPressed();
-        else applyCatalogueRefresh();
+        else {
+            applyCatalogueRefresh();
+            updater.present();
+        }
     }
 
     private void applyCatalogueRefresh() {

@@ -29,6 +29,7 @@ El APK se puede compilar con el catálogo de arranque incluido. El parámetro op
 - `player.js` controla el reproductor que se abre desde las listas de Pixeldrain.
 - `res/` y `art/` contienen el icono, las portadas y la pantalla de idioma.
 - `bundled-catalog.json`, `spanish-subtitles.json`, `caption-overrides.json` e `intro-timings.json` contienen el catálogo de inicio y la configuración de reproducción. Las pistas de texto añadidas están en los archivos `*.es-419.json`.
+- `skypiea-recaps.json` contiene los resúmenes del piloto por capítulo. [Referencia de los cortes de Skypiea](https://github.com/one-pace/one-pace-public-subtitles/tree/cd1370afd588141f503ca55f3fe41d1fe2582bc4/main/14%20Skypiea)
 
 Ejecuta las pruebas del reproductor de Pixeldrain con `node --test player.test.cjs`. Las pruebas de las clases Java están en `tests/`.
 
@@ -36,4 +37,4 @@ Ejecuta las pruebas del reproductor de Pixeldrain con `node --test player.test.c
 
 El script usa el archivo local `onepace-tv-test.p12` del directorio de herramientas y genera una clave de desarrollo cuando ese archivo falta. Para actualizar instalaciones existentes, usa la clave original de la app, conserva el identificador del paquete y aumenta `versionCode` en `AndroidManifest.xml`. Guarda la clave de firma fuera del repositorio.
 
-El actualizador reconoce etiquetas como `apk-v1.1.1` y el archivo `OnePaceTV-1.1.1.apk` adjunto a la publicación. Los datos que se consultan al abrir la app se mantienen en la rama [tv-catalog](https://github.com/pablo40y6/onepace-tv/tree/tv-catalog).
+El actualizador reconoce etiquetas como `apk-v1.1.2` y el archivo `OnePaceTV-1.1.2.apk` adjunto a la publicación. Los datos que se consultan al abrir la app se mantienen en la rama [tv-catalog](https://github.com/pablo40y6/onepace-tv/tree/tv-catalog).

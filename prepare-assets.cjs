@@ -25,6 +25,7 @@ async function prepare() {
   fs.copyFileSync(path.join(__dirname, 'player.js'), path.join(destination, 'player.js'));
   fs.copyFileSync(path.join(__dirname, 'intro-timings.json'), path.join(destination, 'intro-timings.json'));
   fs.copyFileSync(path.join(__dirname, 'spanish-subtitles.json'), path.join(destination, 'spanish-subtitles.json'));
+  fs.copyFileSync(path.join(__dirname, 'skypiea-recaps.json'), path.join(destination, 'skypiea-recaps.json'));
   copySubtitleOverrides(destination);
   fs.writeFileSync(path.join(destination, 'catalog.json'), JSON.stringify(catalog));
   if (process.argv[4]) copyCovers(catalog, path.resolve(process.argv[4]));
