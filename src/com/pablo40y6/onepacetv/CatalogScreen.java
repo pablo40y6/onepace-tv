@@ -228,9 +228,10 @@ final class CatalogScreen extends LinearLayout {
         catalogueParams.leftMargin = dp(12);
         actions.addView(catalogueActions, catalogueParams);
         int controlHeight = compact ? 34 : 43;
+        List<Recaps.Entry> availableRecap = recaps.before(catalog, current, watched);
         String action = position != null ? "Continuar" : watched.contains(current.id) ? "Volver a ver"
                 : preferences.contains("current") ? "Continuar" : "Ver capítulo";
-        Button play = button("\u25b6  " + action, true, this::playFromHome);
+        Button play = button("\u25b6  " + action, true, () -> playFromHome(availableRecap));
         play.setContentDescription(action);
         Button chapters = button("Capítulos", false, () -> showChapters(current.arc, false));
         addHomeAction(playbackActions, play, controlHeight, false);
@@ -239,7 +240,6 @@ final class CatalogScreen extends LinearLayout {
                 changeLanguage);
         addHomeAction(catalogueActions, subtitlesButton, controlHeight, true);
 
-        List<Recaps.Entry> availableRecap = recaps.before(catalog, current, watched, Recaps.MAX_CHAPTERS);
         Button recap = null;
         if (!availableRecap.isEmpty()) {
             recap = button("Anteriormente…", false, () -> showRecap(current, availableRecap, 0));
@@ -339,17 +339,15 @@ final class CatalogScreen extends LinearLayout {
         (page + 1 < HELP_PAGES.length ? next : close).requestFocus();
     }
 
-    private void playFromHome() {
+    private void playFromHome(List<Recaps.Entry> entries) {
         long lastViewed = preferences.getLong(LAST_VIEWED, 0);
-        long now = System.currentTimeMillis();
         String offer = current.id + "@" + lastViewed;
-        if (!watched.contains(current.id) && !offer.equals(preferences.getString(LAST_RECAP_OFFER, null))) {
-            List<Recaps.Entry> entries = recaps.before(catalog, current, watched, Recaps.automaticLimit(now, lastViewed));
-            if (!entries.isEmpty()) {
-                preferences.edit().putString(LAST_RECAP_OFFER, offer).apply();
-                showRecap(current, entries, -1);
-                return;
-            }
+        if (!entries.isEmpty() && !watched.contains(current.id)
+                && Recaps.shouldOfferAutomatically(System.currentTimeMillis(), lastViewed)
+                && !offer.equals(preferences.getString(LAST_RECAP_OFFER, null))) {
+            preferences.edit().putString(LAST_RECAP_OFFER, offer).apply();
+            showRecap(current, entries, -1);
+            return;
         }
         play(current);
     }

@@ -24,18 +24,13 @@ final class Recaps {
         return lastViewed > 0 && now >= lastViewed ? TimeUnit.MILLISECONDS.toDays(now - lastViewed) : -1;
     }
 
-    static int automaticLimit(long now, long lastViewed) {
-        if (lastViewed == 0) return MAX_CHAPTERS;
-        long days = daysSinceViewing(now, lastViewed);
-        if (days >= 30) return MAX_CHAPTERS;
-        if (days >= 14) return 3;
-        return days >= 7 ? 2 : 0;
+    static boolean shouldOfferAutomatically(long now, long lastViewed) {
+        return lastViewed == 0 || daysSinceViewing(now, lastViewed) >= 7;
     }
 
-    List<Entry> before(PlaybackCatalog catalog, Episode target, Set<String> watched, int limit) {
+    List<Entry> before(PlaybackCatalog catalog, Episode target, Set<String> watched) {
         List<Entry> result = new ArrayList<>();
-        int max = Math.min(limit, MAX_CHAPTERS);
-        for (Episode episode = catalog.previous(target); episode != null && result.size() < max;
+        for (Episode episode = catalog.previous(target); episode != null && result.size() < MAX_CHAPTERS;
              episode = catalog.previous(episode)) {
             if (!watched.contains(episode.id)) break;
             Object value = summaries.opt(episode.id);

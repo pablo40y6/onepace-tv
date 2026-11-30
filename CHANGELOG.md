@@ -1,5 +1,10 @@
 # Historial de One Pace TV
 
+## 1.2.0 · Cinco capítulos en «Anteriormente…»
+
+- **Anteriormente…** y el aviso opcional al pulsar **Continuar** repasan los cinco capítulos consecutivos ya vistos inmediatamente anteriores al capítulo actual, siempre que estén disponibles.
+- Si hay menos capítulos vistos con resumen, se muestran los disponibles. El aviso sigue apareciendo tras una pausa de al menos una semana.
+
 ## 1.1.5 · Resúmenes del catálogo y guía para el mando
 
 - **Anteriormente…** tiene un resumen en español para cada capítulo del catálogo incluido, también en los especiales. Selecciona hasta cinco capítulos consecutivos ya vistos y anteriores al que vas a abrir.
