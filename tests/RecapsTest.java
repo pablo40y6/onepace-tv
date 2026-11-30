@@ -65,7 +65,9 @@ public final class RecapsTest {
                 "Include Skypiea's finale and Long Ring Long Land chapter zero");
         require(chapters(recaps.before(catalog, waterSeven, watched, 5)).equals(Arrays.asList(2, 3, 4, 5, 6)),
                 "The end of Long Ring Long Land is available before Water Seven");
-        require(recaps.before(catalog, catalog.next(waterSeven), watched, 5).isEmpty(),
+        JSONObject partialCoverage = new JSONObject(summaries.toString());
+        partialCoverage.remove(waterSeven.id);
+        require(new Recaps(partialCoverage).before(catalog, catalog.next(waterSeven), watched, 5).isEmpty(),
                 "Do not skip a watched episode without a summary");
         watched.remove("jaya:8");
         require(chapters(recaps.before(catalog, skypiea, watched, 5)).equals(Collections.singletonList(1)),
@@ -73,13 +75,25 @@ public final class RecapsTest {
         watched.remove("long-ring-long-land:0");
         require(recaps.before(catalog, longRing, watched, 5).isEmpty(), "Do not skip chapter zero if unseen");
 
-        require(summaries.length() == 40, "40 summaries are bundled");
-        for (Episode coveredArc : Arrays.asList(jaya, skypiea, longRing)) {
-            for (Episode episode : coveredArc.arc.episodes) {
-                require(!summaries.getString(episode.id).trim().isEmpty(), "Missing summary for " + episode.id);
+        List<Episode> episodes = new ArrayList<>();
+        for (PlaybackCatalog.Arc arc : catalog.arcs()) episodes.addAll(arc.episodes);
+        require(summaries.length() == episodes.size(), "Exactly one summary per bundled episode");
+        for (Episode episode : episodes) {
+            require(!summaries.getString(episode.id).trim().isEmpty(), "Missing summary for " + episode.id);
+            watched.add(episode.id);
+        }
+        for (Episode episode : episodes) {
+            List<Recaps.Entry> entries = recaps.before(catalog, episode, watched, 99);
+            int first = Math.max(0, episode.position - Recaps.MAX_CHAPTERS);
+            require(entries.size() == episode.position - first, "Wrong number of entries before " + episode.id);
+            for (int i = 0; i < entries.size(); i++) {
+                Episode expected = episodes.get(first + i);
+                Recaps.Entry entry = entries.get(i);
+                require(entry.arc == expected.arc && entry.chapter == expected.number
+                        && entry.text.equals(summaries.getString(expected.id)), "Wrong story before " + episode.id);
             }
         }
-        System.out.println("Verified 40 summaries, arc transitions, chapter zero, gap safety and inactivity thresholds.");
+        System.out.println("Verified " + episodes.size() + " summaries, arc transitions and spoiler boundaries.");
     }
 
     private static List<Integer> chapters(List<Recaps.Entry> entries) {

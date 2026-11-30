@@ -27,9 +27,9 @@ El APK se puede compilar con el catálogo de arranque incluido. El parámetro op
 
 - `src/` contiene la interfaz, el reproductor de Android y la lógica de actualizaciones.
 - `player.js` controla el reproductor que se abre desde las listas de Pixeldrain.
-- `res/` y `art/` contienen el icono, las portadas y la pantalla de idioma.
+- `res/` y `art/` contienen el icono, las portadas, la pantalla de idioma y la ilustración del manual de la app.
 - `bundled-catalog.json`, `spanish-subtitles.json`, `caption-overrides.json` e `intro-timings.json` contienen el catálogo de inicio y la configuración de reproducción. Las pistas de texto añadidas están en los archivos `*.es-419.json`.
-- `episode-recaps.json` contiene los resúmenes de Jaya, Skypiea y Long Ring Long Land por identificador del catálogo. Redacta cada resumen con hechos de ese capítulo y comprueba los límites en el corte de One Pace. [Referencia de los cortes](https://onepace.net/en/releases), [subtítulos de One Pace](https://github.com/one-pace/one-pace-public-subtitles/tree/cd1370afd588141f503ca55f3fe41d1fe2582bc4/main)
+- `episode-recaps.json` contiene un resumen breve en español por identificador de capítulo. Los textos se basan en las fichas de One Pace y en los cortes con los que se prepararon los resúmenes iniciales. Para añadir un capítulo, incluye solo hechos de su montaje. [Fichas por episodio de One Pace](https://docs.google.com/spreadsheets/d/1M0Aa2p5x7NioaH9-u8FyHq6rH3t5s6Sccs8GoC6pHAM/edit), [referencia de los cortes](https://onepace.net/en/releases), [metadatos consultados](https://github.com/ladyisatis/one-pace-metadata/tree/v2/metadata)
 
 Ejecuta las pruebas del reproductor de Pixeldrain con `node --test player.test.cjs`. Las pruebas de las clases Java están en `tests/`.
 

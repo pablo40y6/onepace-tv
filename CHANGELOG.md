@@ -1,5 +1,11 @@
 # Historial de One Pace TV
 
+## 1.1.5 · Resúmenes del catálogo y guía para el mando
+
+- **Anteriormente…** tiene un resumen en español para cada capítulo del catálogo incluido, también en los especiales. Selecciona hasta cinco capítulos consecutivos ya vistos y anteriores al que vas a abrir.
+- En la portada, **Anteriormente…** está debajo de **Continuar** y **Subtítulos** debajo de **Capítulos**.
+- **Cómo funciona**, arriba a la derecha, abre una guía ilustrada con los controles del reproductor, la gestión del progreso y los resúmenes.
+
 ## 1.1.4 · Anteriormente en One Piece en más arcos
 
 - Se añaden los resúmenes de Jaya 01–08, Skypiea 25 y Long Ring Long Land 00–06.

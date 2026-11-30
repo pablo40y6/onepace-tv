@@ -39,6 +39,7 @@ $catalogSource = if ($Website) { $Website } else { '-' }
 Invoke-Tool 'node' @((Join-Path $PSScriptRoot 'prepare-assets.cjs'), $catalogSource, $assets, $drawable)
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'res/drawable-nodpi/app_icon.png') -Destination (Join-Path $drawable 'app_icon.png')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'art/language-deck.png') -Destination (Join-Path $drawable 'language_deck.png')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'art/help-poneglyph.jpg') -Destination (Join-Path $drawable 'help_poneglyph.jpg')
 
 Add-Type -AssemblyName System.Drawing
 foreach ($cover in (Get-ChildItem -LiteralPath $drawable -Filter 'arc_*' -File)) {

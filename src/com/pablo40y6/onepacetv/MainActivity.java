@@ -101,7 +101,7 @@ public final class MainActivity extends Activity {
         root.addView(launcher, matchParent());
         setContentView(root);
         updater = new AppUpdater(this, () -> foreground && !playerOpen && languageScreen == null
-                && resumeFailure == null && !launcher.isRecapOpen());
+                && resumeFailure == null && !launcher.isReading());
         if (launcher.hasLanguagePreference()) launcher.showHome();
         else showLanguageScreen();
         immersive();

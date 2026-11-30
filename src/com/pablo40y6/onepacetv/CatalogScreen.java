@@ -57,6 +57,24 @@ final class CatalogScreen extends LinearLayout {
     private static final String SPANISH_PREFERENCE = "spanish-subtitles";
     private static final String LAST_VIEWED = "last-viewed-at";
     private static final String LAST_RECAP_OFFER = "last-recap-offer";
+    private static final String[][] HELP_PAGES = {
+            {"Encuentra tu capítulo",
+                    "Continuar recupera el capítulo y el minuto donde lo dejaste.",
+                    "En Capítulos eliges uno del arco actual. Todos los arcos abre el catálogo completo.",
+                    "En Subtítulos eliges español o inglés. La ficha indica si el capítulo solo está en inglés."},
+            {"Controla el vídeo con el mando",
+                    "OK pausa o reanuda. Pulsa Abajo para ver los saltos de 10 segundos y 1 minuto, cambiar de capítulo o saltar la intro cuando esté disponible.",
+                    "Pulsa Abajo otra vez para ir a la barra. Usa Izquierda o Derecha para saltar 10 segundos y mantén pulsado para avanzar más rápido.",
+                    "Durante la cuenta atrás del siguiente capítulo, pulsa Abajo y confirma Cancelar."},
+            {"Gestiona lo que ya has visto",
+                    "Pulsa Derecha sobre un capítulo para cambiar su marca de visto.",
+                    "Si ya ibas por ese capítulo, marca los anteriores del arco o de toda la serie. Continuar quedará en el capítulo elegido.",
+                    "En Todos los arcos, pulsa Derecha sobre un arco para reiniciar su progreso."},
+            {"Recuerda la historia",
+                    "Anteriormente… repasa hasta cinco capítulos consecutivos marcados como vistos antes del que vas a abrir.",
+                    "Tras una pausa larga, Continuar puede ofrecerte el resumen. Puedes ir al capítulo en cualquier momento.",
+                    "Cuando haya una actualización, la app te avisará al abrirla y podrás instalarla con el mando."}
+    };
 
     private PlaybackCatalog catalog;
     private final OnPlay onPlay;
@@ -70,6 +88,7 @@ final class CatalogScreen extends LinearLayout {
     private boolean showingArcs;
     private boolean returnToArcs;
     private boolean recapOpen;
+    private boolean helpOpen;
     private int homeFocus;
 
     CatalogScreen(Context context, PlaybackCatalog catalog, SubtitleSources subtitles, Recaps recaps, OnPlay onPlay,
@@ -93,11 +112,11 @@ final class CatalogScreen extends LinearLayout {
     }
 
     boolean isHome() {
-        return !recapOpen && browsing == null && !showingArcs;
+        return !isReading() && browsing == null && !showingArcs;
     }
 
-    boolean isRecapOpen() {
-        return recapOpen;
+    boolean isReading() {
+        return recapOpen || helpOpen;
     }
 
     void updateCatalog(PlaybackCatalog replacement) {
@@ -160,6 +179,7 @@ final class CatalogScreen extends LinearLayout {
 
     private void showHome(int rememberedFocus) {
         recapOpen = false;
+        helpOpen = false;
         browsing = null;
         showingArcs = false;
         removeAllViews();
@@ -173,15 +193,23 @@ final class CatalogScreen extends LinearLayout {
         content.setPadding(dp(32), dp(20), dp(32), dp(24));
         screen.addView(content, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
+        boolean compact = getResources().getConfiguration().screenHeightDp < 430;
         LinearLayout hero = column();
-        content.addView(hero, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 56));
-        hero.addView(text("One Pace TV", 22, TEXT, true));
+        int heroWeight = compact ? 65 : 58;
+        content.addView(hero, new LayoutParams(LayoutParams.MATCH_PARENT, 0, heroWeight));
+        LinearLayout header = new LinearLayout(getContext());
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(text("One Pace TV", 22, TEXT, true), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        Button help = button("Cómo funciona", false, () -> showHelp(0));
+        help.setTextSize(15);
+        header.addView(help, new LayoutParams(dp(148), dp(36)));
+        hero.addView(header);
         LinearLayout story = column();
         story.setGravity(Gravity.CENTER_VERTICAL);
         hero.addView(story, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
-        TextView heading = text(current.arc.title, 52, TEXT, true);
+        TextView heading = text(current.arc.title, compact ? 34 : 48, TEXT, true);
         heading.setMaxWidth(dp(600));
-        heading.setMaxLines(2);
+        heading.setMaxLines(compact ? 1 : 2);
         heading.setEllipsize(TextUtils.TruncateAt.END);
         story.addView(heading);
         EpisodeProgress position = position(current);
@@ -189,44 +217,38 @@ final class CatalogScreen extends LinearLayout {
                 : prefersSpanish() ? "Solo disponible en inglés" : "Subtítulos en inglés";
         String detail = chapterLabel(current) + " · " + language;
         if (position != null) detail += " · " + position.timeLabel();
-        addWithTopMargin(story, text(detail, 19, MUTED, false), 5);
+        addWithTopMargin(story, text(detail, compact ? 16 : 19, MUTED, false), 4);
 
         LinearLayout actions = new LinearLayout(getContext());
-        addWithTopMargin(story, actions, 17);
+        addWithTopMargin(story, actions, compact ? 8 : 12);
+        LinearLayout playbackActions = column();
+        LinearLayout catalogueActions = column();
+        actions.addView(playbackActions, new LayoutParams(dp(182), LayoutParams.WRAP_CONTENT));
+        LayoutParams catalogueParams = new LayoutParams(dp(182), LayoutParams.WRAP_CONTENT);
+        catalogueParams.leftMargin = dp(12);
+        actions.addView(catalogueActions, catalogueParams);
+        int controlHeight = compact ? 34 : 43;
         String action = position != null ? "Continuar" : watched.contains(current.id) ? "Volver a ver"
                 : preferences.contains("current") ? "Continuar" : "Ver capítulo";
         Button play = button("\u25b6  " + action, true, this::playFromHome);
         play.setContentDescription(action);
         Button chapters = button("Capítulos", false, () -> showChapters(current.arc, false));
-        actions.addView(play, new LayoutParams(dp(174), dp(46)));
-        LayoutParams chapterButton = new LayoutParams(dp(143), dp(46));
-        chapterButton.leftMargin = dp(12);
-        actions.addView(chapters, chapterButton);
+        addHomeAction(playbackActions, play, controlHeight, false);
+        addHomeAction(catalogueActions, chapters, controlHeight, false);
         Button subtitlesButton = button(prefersSpanish() ? "Subtítulos · Español" : "Subtítulos · Inglés", false,
                 changeLanguage);
-        LayoutParams subtitleParams = new LayoutParams(dp(186), dp(46));
-        subtitleParams.leftMargin = dp(12);
-        actions.addView(subtitlesButton, subtitleParams);
+        addHomeAction(catalogueActions, subtitlesButton, controlHeight, true);
 
         List<Recaps.Entry> availableRecap = recaps.before(catalog, current, watched, Recaps.MAX_CHAPTERS);
         Button recap = null;
         if (!availableRecap.isEmpty()) {
             recap = button("Anteriormente…", false, () -> showRecap(current, availableRecap, 0));
             recap.setContentDescription("Anteriormente en One Piece");
-            LayoutParams recapParams = new LayoutParams(0, dp(46), 1);
-            recapParams.leftMargin = dp(12);
-            actions.addView(recap, recapParams);
-            for (int i = 0; i < actions.getChildCount(); i++) {
-                Button control = (Button) actions.getChildAt(i);
-                LayoutParams params = (LayoutParams) control.getLayoutParams();
-                params.width = 0;
-                params.weight = 1;
-                control.setTextSize(16);
-            }
+            addHomeAction(playbackActions, recap, controlHeight, true);
         }
 
         LinearLayout covers = column();
-        content.addView(covers, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 44));
+        content.addView(covers, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 100 - heroWeight));
         LinearLayout sectionHeader = new LinearLayout(getContext());
         sectionHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView sectionTitle = text("Arcos", 25, TEXT, true);
@@ -234,29 +256,87 @@ final class CatalogScreen extends LinearLayout {
         Button all = button("Todos los arcos", false, () -> showArcs(current.arc));
         all.setTextSize(15);
         sectionHeader.addView(all, new LayoutParams(dp(148), dp(36)));
-        covers.addView(sectionHeader, new LayoutParams(LayoutParams.MATCH_PARENT, dp(44)));
+        covers.addView(sectionHeader, new LayoutParams(LayoutParams.MATCH_PARENT, dp(compact ? 38 : 44)));
 
         LinearLayout cards = new LinearLayout(getContext());
         cards.setWeightSum(HOME_ARC_LIMIT);
         covers.addView(cards, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         List<Arc> homeArcs = recentArcs(catalog.arcs(), current.arc);
-        int topControls = recap == null ? 4 : 5;
-        View[] focus = new View[homeArcs.size() + topControls];
+        View[] focus = new View[homeArcs.size() + 6];
         focus[0] = play;
         focus[1] = chapters;
-        focus[2] = subtitlesButton;
-        if (recap != null) focus[3] = recap;
-        focus[topControls - 1] = all;
+        focus[2] = recap;
+        focus[3] = subtitlesButton;
+        focus[4] = help;
+        focus[5] = all;
         for (int i = 0; i < homeArcs.size(); i++) {
             Arc arc = homeArcs.get(i);
             View card = arcCard(arc);
             LayoutParams params = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
             if (i > 0) params.leftMargin = dp(12);
             cards.addView(card, params);
-            focus[i + topControls] = card;
+            focus[i + 6] = card;
         }
-        wireHomeFocus(focus, topControls);
-        focus[Math.min(rememberedFocus, focus.length - 1)].requestFocus();
+        wireHomeFocus(focus);
+        View selected = focus[Math.min(rememberedFocus, focus.length - 1)];
+        (selected == null ? play : selected).requestFocus();
+    }
+
+    private void addHomeAction(LinearLayout column, Button button, int height, boolean secondRow) {
+        LayoutParams params = new LayoutParams(LayoutParams.MATCH_PARENT, dp(height));
+        if (secondRow) params.topMargin = dp(7);
+        button.setTextSize(secondRow ? 15 : 17);
+        column.addView(button, params);
+    }
+
+    private void showHelp(int page) {
+        helpOpen = true;
+        removeAllViews();
+        FrameLayout screen = new FrameLayout(getContext());
+        addView(screen, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        screen.addView(image(getResources().getDrawable(R.drawable.help_poneglyph, getContext().getTheme())),
+                new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        overlay(screen, GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0x660b1525, 0x220b1525, 0x000b1525});
+
+        int screenWidth = getResources().getConfiguration().screenWidthDp;
+        boolean compact = getResources().getConfiguration().screenHeightDp < 430;
+        LinearLayout content = column();
+        FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(dp(screenWidth * 54 / 100),
+                LayoutParams.MATCH_PARENT);
+        panel.leftMargin = dp(screenWidth * 8 / 100);
+        panel.topMargin = dp(compact ? 31 : 50);
+        panel.bottomMargin = panel.topMargin;
+        screen.addView(content, panel);
+
+        content.addView(text("Cómo funciona", compact ? 24 : 34, TEXT, true));
+        String[] section = HELP_PAGES[page];
+        LinearLayout details = column();
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(details, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        details.addView(text((page + 1) + "/" + HELP_PAGES.length + "  ·  " + section[0],
+                compact ? 17 : 22, FOCUSED, true));
+        for (int i = 1; i < section.length; i++) {
+            addWithTopMargin(details, text(section[i], compact ? 15 : 19, TEXT, false), compact ? 6 : 10);
+        }
+        LinearLayout actions = new LinearLayout(getContext());
+        content.addView(actions);
+        Button previous = button("Anterior", false, () -> showHelp(page - 1));
+        Button close = button("Volver al inicio", false, () -> showHome(homeFocus));
+        Button next = button("Siguiente", true, () -> showHelp(page + 1));
+        if (page > 0) actions.addView(previous, new LayoutParams(0, dp(compact ? 36 : 44), 1));
+        actions.addView(close, new LayoutParams(0, dp(compact ? 36 : 44), 1.4f));
+        if (page + 1 < HELP_PAGES.length) actions.addView(next, new LayoutParams(0, dp(compact ? 36 : 44), 1));
+        for (int i = 0; i < actions.getChildCount(); i++) {
+            Button control = (Button) actions.getChildAt(i);
+            control.setId(View.generateViewId());
+            control.setTextSize(compact ? 13 : 16);
+            if (i > 0) {
+                ((LayoutParams) control.getLayoutParams()).leftMargin = dp(8);
+                linkHorizontal(actions.getChildAt(i - 1), control);
+            }
+        }
+        (page + 1 < HELP_PAGES.length ? next : close).requestFocus();
     }
 
     private void playFromHome() {
@@ -404,31 +484,50 @@ final class CatalogScreen extends LinearLayout {
         return card;
     }
 
-    private void wireHomeFocus(View[] controls, int topControls) {
+    private void wireHomeFocus(View[] controls) {
         for (int i = 0; i < controls.length; i++) {
+            if (controls[i] == null) continue;
             final int position = i;
             controls[i].setId(View.generateViewId());
             controls[i].setOnFocusChangeListener((view, focused) -> {
                 if (focused) homeFocus = position;
             });
         }
-        for (int i = 0; i + 1 < topControls; i++) {
-            controls[i].setNextFocusRightId(controls[i + 1].getId());
-            controls[i + 1].setNextFocusLeftId(controls[i].getId());
+        View play = controls[0], chapters = controls[1], recap = controls[2], subtitles = controls[3];
+        View help = controls[4], all = controls[5];
+        View firstCard = controls[6], lastCard = controls[controls.length - 1];
+        linkHorizontal(play, chapters);
+        chapters.setNextFocusRightId(all.getId());
+        play.setNextFocusUpId(help.getId());
+        linkVertical(help, chapters);
+        linkVertical(chapters, subtitles);
+        if (recap != null) linkHorizontal(recap, subtitles);
+        else subtitles.setNextFocusLeftId(play.getId());
+        linkHorizontal(subtitles, all);
+        if (recap != null) linkVertical(play, recap);
+        linkVertical(recap == null ? play : recap, firstCard);
+        subtitles.setNextFocusDownId(controls[Math.min(7, controls.length - 1)].getId());
+        all.setNextFocusUpId(help.getId());
+        all.setNextFocusDownId(lastCard.getId());
+        for (int i = 7; i < controls.length; i++) {
+            linkHorizontal(controls[i - 1], controls[i]);
+            controls[i].setNextFocusUpId((i == controls.length - 1 ? all : subtitles).getId());
         }
-        for (int i = 0; i < topControls; i++) {
-            controls[i].setNextFocusDownId(controls[Math.min(i + topControls, controls.length - 1)].getId());
-        }
-        for (int i = topControls; i < controls.length; i++) {
-            controls[i].setNextFocusUpId(controls[i - topControls].getId());
-            if (i > topControls) controls[i].setNextFocusLeftId(controls[i - 1].getId());
-            if (i + 1 < controls.length) controls[i].setNextFocusRightId(controls[i + 1].getId());
-        }
+    }
+
+    private void linkHorizontal(View left, View right) {
+        left.setNextFocusRightId(right.getId());
+        right.setNextFocusLeftId(left.getId());
+    }
+
+    private void linkVertical(View above, View below) {
+        above.setNextFocusDownId(below.getId());
+        below.setNextFocusUpId(above.getId());
     }
 
     boolean back() {
         if (browsing != null && returnToArcs) showArcs(browsing);
-        else if (recapOpen || browsing != null || showingArcs) showHome(homeFocus);
+        else if (isReading() || browsing != null || showingArcs) showHome(homeFocus);
         else return false;
         return true;
     }
