@@ -29,7 +29,7 @@ El APK se puede compilar con el catálogo de arranque incluido. El parámetro op
 - `player.js` controla el reproductor que se abre desde las listas de Pixeldrain.
 - `res/` y `art/` contienen el icono, las portadas y la pantalla de idioma.
 - `bundled-catalog.json`, `spanish-subtitles.json`, `caption-overrides.json` e `intro-timings.json` contienen el catálogo de inicio y la configuración de reproducción. Las pistas de texto añadidas están en los archivos `*.es-419.json`.
-- `skypiea-recaps.json` contiene los resúmenes del piloto por capítulo. [Referencia de los cortes de Skypiea](https://github.com/one-pace/one-pace-public-subtitles/tree/cd1370afd588141f503ca55f3fe41d1fe2582bc4/main/14%20Skypiea)
+- `episode-recaps.json` contiene los resúmenes de Jaya, Skypiea y Long Ring Long Land por identificador del catálogo. Redacta cada resumen con hechos de ese capítulo y comprueba los límites en el corte de One Pace. [Referencia de los cortes](https://onepace.net/en/releases), [subtítulos de One Pace](https://github.com/one-pace/one-pace-public-subtitles/tree/cd1370afd588141f503ca55f3fe41d1fe2582bc4/main)
 
 Ejecuta las pruebas del reproductor de Pixeldrain con `node --test player.test.cjs`. Las pruebas de las clases Java están en `tests/`.
 

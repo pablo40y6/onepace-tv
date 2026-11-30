@@ -208,7 +208,7 @@ final class CatalogScreen extends LinearLayout {
         subtitleParams.leftMargin = dp(12);
         actions.addView(subtitlesButton, subtitleParams);
 
-        List<Recaps.Entry> availableRecap = recaps.before(current, watched, Recaps.MAX_CHAPTERS);
+        List<Recaps.Entry> availableRecap = recaps.before(catalog, current, watched, Recaps.MAX_CHAPTERS);
         Button recap = null;
         if (!availableRecap.isEmpty()) {
             recap = button("Anteriormente…", false, () -> showRecap(current, availableRecap, 0));
@@ -264,7 +264,7 @@ final class CatalogScreen extends LinearLayout {
         long now = System.currentTimeMillis();
         String offer = current.id + "@" + lastViewed;
         if (!watched.contains(current.id) && !offer.equals(preferences.getString(LAST_RECAP_OFFER, null))) {
-            List<Recaps.Entry> entries = recaps.before(current, watched, Recaps.automaticLimit(now, lastViewed));
+            List<Recaps.Entry> entries = recaps.before(catalog, current, watched, Recaps.automaticLimit(now, lastViewed));
             if (!entries.isEmpty()) {
                 preferences.edit().putString(LAST_RECAP_OFFER, offer).apply();
                 showRecap(current, entries, -1);
@@ -304,15 +304,23 @@ final class CatalogScreen extends LinearLayout {
         } else {
             int first = (page * entries.size() + pages - 1) / pages;
             int end = ((page + 1) * entries.size() + pages - 1) / pages;
-            String scope = end - first == 1 ? "Capítulo " + entries.get(first).chapter
-                    : "Capítulos " + entries.get(first).chapter + "–" + entries.get(end - 1).chapter;
-            story.addView(text(scope, 17, FOCUSED, true));
+            Recaps.Entry firstEntry = entries.get(first);
+            Recaps.Entry lastEntry = entries.get(end - 1);
+            boolean mixedArcs = firstEntry.arc != lastEntry.arc;
+            if (!mixedArcs) {
+                String scope = end - first == 1 ? "Capítulo " + firstEntry.chapter
+                        : "Capítulos " + firstEntry.chapter + "–" + lastEntry.chapter;
+                if (firstEntry.arc != target.arc) scope = firstEntry.arc.title + " · " + scope;
+                story.addView(text(scope, 17, FOCUSED, true));
+            }
             for (Recaps.Entry entry : entries.subList(first, end)) {
+                if (mixedArcs) addWithTopMargin(story, text(entry.arc.title + " · Capítulo " + entry.chapter,
+                        17, FOCUSED, true), 8);
                 TextView paragraph = text(entry.text, compact ? 19 : 23, TEXT, false);
                 paragraph.setMaxWidth(dp(690));
                 paragraph.setLineSpacing(dp(4), 1f);
                 LayoutParams entryParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-                entryParams.topMargin = dp(13);
+                entryParams.topMargin = dp(mixedArcs ? 4 : 13);
                 story.addView(paragraph, entryParams);
             }
         }

@@ -1,5 +1,11 @@
 # Historial de One Pace TV
 
+## 1.1.4 · Anteriormente en One Piece en más arcos
+
+- Se añaden los resúmenes de Jaya 01–08, Skypiea 25 y Long Ring Long Land 00–06.
+- El resumen puede incluir el final del arco anterior si esos capítulos están marcados como vistos. Reúne hasta cinco capítulos consecutivos y se detiene al encontrar un capítulo sin ver o sin resumen.
+- El aviso sigue siendo opcional. Puedes empezar o continuar el capítulo desde cualquier pantalla del resumen.
+
 ## 1.1.3 · Gestión del progreso
 
 - En la lista de capítulos, pulsa **Derecha** sobre el capítulo por el que vas para marcar los anteriores como vistos, en ese arco o en toda la serie. **Continuar** queda en el capítulo seleccionado y conserva su posición.

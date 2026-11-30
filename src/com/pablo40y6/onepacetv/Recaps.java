@@ -1,5 +1,6 @@
 package com.pablo40y6.onepacetv;
 
+import com.pablo40y6.onepacetv.PlaybackCatalog.Arc;
 import com.pablo40y6.onepacetv.PlaybackCatalog.Episode;
 
 import org.json.JSONObject;
@@ -11,7 +12,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 final class Recaps {
-    static final String FILE = "skypiea-recaps.json";
+    static final String FILE = "episode-recaps.json";
     static final int MAX_CHAPTERS = 5;
     private final JSONObject summaries;
 
@@ -31,28 +32,30 @@ final class Recaps {
         return days >= 7 ? 2 : 0;
     }
 
-    List<Entry> before(Episode target, Set<String> watched, int limit) {
-        if (!target.id.startsWith("skypiea:") || limit <= 0) return Collections.emptyList();
+    List<Entry> before(PlaybackCatalog catalog, Episode target, Set<String> watched, int limit) {
         List<Entry> result = new ArrayList<>();
-        for (int item = target.item - 1; item >= 0 && result.size() < Math.min(limit, MAX_CHAPTERS); item--) {
-            Episode episode = target.arc.episodes.get(item);
+        int max = Math.min(limit, MAX_CHAPTERS);
+        for (Episode episode = catalog.previous(target); episode != null && result.size() < max;
+             episode = catalog.previous(episode)) {
             if (!watched.contains(episode.id)) break;
             Object value = summaries.opt(episode.id);
             if (!(value instanceof String)) break;
             String summary = ((String) value).trim();
             if (summary.isEmpty()) break;
-            result.add(new Entry(episode.number, summary));
+            result.add(new Entry(episode, summary));
         }
         Collections.reverse(result);
         return result;
     }
 
     static final class Entry {
+        final Arc arc;
         final int chapter;
         final String text;
 
-        Entry(int chapter, String text) {
-            this.chapter = chapter;
+        Entry(Episode episode, String text) {
+            this.arc = episode.arc;
+            this.chapter = episode.number;
             this.text = text;
         }
     }
